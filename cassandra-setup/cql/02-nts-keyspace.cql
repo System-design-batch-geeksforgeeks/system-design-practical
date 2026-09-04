@@ -16,6 +16,6 @@ CREATE TABLE IF NOT EXISTS lecture_nts.users (
 );
 
 INSERT INTO lecture_nts.users (username, email, city)
-VALUES ('alice', 'alice@example.com', 'Pune');
+VALUES ('shashank', 'shashank@example.com', 'Bangalore');
 INSERT INTO lecture_nts.users (username, email, city)
-VALUES ('bob', 'bob@example.com', 'Mumbai');
+VALUES ('sanket', 'sanket@example.com', 'Jabalpur');
