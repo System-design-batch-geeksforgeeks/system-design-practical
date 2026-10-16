@@ -1,0 +1,73 @@
+# Optional second datacenter on the same machine.
+# Use after the 3-node cluster is healthy:
+#   docker compose -f docker-compose.yml -f docker-compose.multi-dc.yml up -d
+#
+# These nodes join dc2. They are still containers on one laptop — the
+# "datacenter" boundary is logical (snitch + replication strategy), not WAN.
+
+services:
+  cassandra-4:
+    image: cassandra:5.0
+    container_name: cassandra-4
+    hostname: cassandra-4
+    mem_limit: 1g
+    ports:
+      - "9045:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: lecture-cluster
+      CASSANDRA_DC: dc2
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      CASSANDRA_SEEDS: cassandra-1
+      CASSANDRA_NUM_TOKENS: "4"
+      CASSANDRA_START_RPC: "false"
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+      JVM_EXTRA_OPTS: "-Dcassandra.ring_delay_ms=5000"
+    volumes:
+      - ./data/node4:/var/lib/cassandra
+    networks:
+      - cassandra
+    depends_on:
+      cassandra-3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT cluster_name FROM system.local' cassandra-4 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 50s
+    restart: unless-stopped
+
+  cassandra-5:
+    image: cassandra:5.0
+    container_name: cassandra-5
+    hostname: cassandra-5
+    mem_limit: 1g
+    ports:
+      - "9046:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: lecture-cluster
+      CASSANDRA_DC: dc2
+      CASSANDRA_RACK: rack1
+      CASSANDRA_ENDPOINT_SNITCH: GossipingPropertyFileSnitch
+      CASSANDRA_SEEDS: cassandra-1
+      CASSANDRA_NUM_TOKENS: "4"
+      CASSANDRA_START_RPC: "false"
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+      JVM_EXTRA_OPTS: "-Dcassandra.ring_delay_ms=5000"
+    volumes:
+      - ./data/node5:/var/lib/cassandra
+    networks:
+      - cassandra
+    depends_on:
+      cassandra-4:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'SELECT cluster_name FROM system.local' cassandra-5 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+      start_period: 50s
+    restart: unless-stopped
