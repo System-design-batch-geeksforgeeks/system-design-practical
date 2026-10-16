@@ -1,0 +1,109 @@
+# Primary + two replicas. Sentinel and Cluster are separate compose files.
+name: redis-lecture
+
+services:
+  redis-1:
+    image: redis:7.4
+    container_name: redis-1
+    hostname: redis-1
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --save
+      - "60 1"
+      - --protected-mode
+      - "no"
+    ports:
+      - "6379:6379"
+    volumes:
+      - ./data/redis-1:/data
+    networks:
+      - lecture-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-2:
+    image: redis:7.4
+    container_name: redis-2
+    hostname: redis-2
+    command:
+      - redis-server
+      - --replicaof
+      - redis-1
+      - "6379"
+      - --appendonly
+      - "yes"
+      - --protected-mode
+      - "no"
+    ports:
+      - "6380:6379"
+    volumes:
+      - ./data/redis-2:/data
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis-3:
+    image: redis:7.4
+    container_name: redis-3
+    hostname: redis-3
+    command:
+      - redis-server
+      - --replicaof
+      - redis-1
+      - "6379"
+      - --appendonly
+      - "yes"
+      - --protected-mode
+      - "no"
+    ports:
+      - "6381:6379"
+    volumes:
+      - ./data/redis-3:/data
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: redis-lecture-client
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: redis-lecture-java
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+
+networks:
+  lecture-redis:
+    name: lecture-redis

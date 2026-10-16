@@ -1,0 +1,77 @@
+name: dgraph-lecture
+
+x-dgraph: &dgraph
+  image: dgraph/dgraph:v24.1.1
+  networks:
+    - lecture-dgraph
+
+services:
+  zero:
+    <<: *dgraph
+    container_name: dgraph-zero
+    hostname: zero
+    ports:
+      - "5080:5080"
+      - "6080:6080"
+    volumes:
+      - ./data/zero:/dgraph
+    command: dgraph zero --my=zero:5080 --replicas=1
+
+  alpha1:
+    <<: *dgraph
+    container_name: dgraph-alpha1
+    hostname: alpha1
+    ports:
+      - "8080:8080"
+      - "9080:9080"
+    volumes:
+      - ./data/alpha1:/dgraph
+    command: dgraph alpha --my=alpha1:7080 --zero=zero:5080 --security whitelist=0.0.0.0/0
+    depends_on:
+      - zero
+
+  alpha2:
+    <<: *dgraph
+    container_name: dgraph-alpha2
+    hostname: alpha2
+    ports:
+      - "8083:8080"
+      - "9081:9080"
+    volumes:
+      - ./data/alpha2:/dgraph
+    command: dgraph alpha --my=alpha2:7080 --zero=zero:5080 --security whitelist=0.0.0.0/0
+    depends_on:
+      - zero
+
+  ratel:
+    image: dgraph/ratel:latest
+    container_name: dgraph-ratel
+    hostname: ratel
+    ports:
+      - "8000:8000"
+    networks:
+      - lecture-dgraph
+    depends_on:
+      - alpha1
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: dgraph-lecture-client
+    networks:
+      - lecture-dgraph
+    depends_on:
+      - alpha1
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: dgraph-lecture-java
+    networks:
+      - lecture-dgraph
+    depends_on:
+      - alpha1
+
+networks:
+  lecture-dgraph:
+    name: lecture-dgraph

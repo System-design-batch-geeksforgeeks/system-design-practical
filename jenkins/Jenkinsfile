@@ -1,0 +1,30 @@
+pipeline {
+  agent any
+  parameters {
+    booleanParam(name: 'FAIL_FLAKY', defaultValue: false, description: 'Fail the Flaky stage on purpose')
+  }
+  stages {
+    stage('Build') {
+      steps { echo 'compile: ok' }
+    }
+    stage('Test') {
+      steps { echo 'unit tests: ok' }
+    }
+    stage('Flaky') {
+      steps {
+        script {
+          if (params.FAIL_FLAKY) {
+            error('flaky stage failed on purpose — rerun with FAIL_FLAKY=false')
+          }
+          echo 'flaky stage skipped'
+        }
+      }
+    }
+    stage('Archive') {
+      steps {
+        writeFile file: 'artifact.txt', text: "lecture artifact\n"
+        archiveArtifacts artifacts: 'artifact.txt'
+      }
+    }
+  }
+}

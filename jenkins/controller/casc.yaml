@@ -1,0 +1,64 @@
+jenkins:
+  systemMessage: "Lecture Jenkins. The Jenkinsfile is the source of truth, not this UI."
+  numExecutors: 2
+  remotingSecurity:
+    enabled: true
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: admin
+          password: lecture
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: true
+  crumbIssuer:
+    standard:
+      excludeClientIPFromCrumb: true
+
+unclassified:
+  location:
+    url: http://localhost:8082/
+
+jobs:
+  - script: >
+      pipelineJob('lecture-pipeline') {
+        description('Seeded by JCasC + Job DSL. Edit Jenkinsfile in the repo to teach source-of-truth.')
+        definition {
+          cps {
+            script('''
+pipeline {
+  agent any
+  parameters {
+    booleanParam(name: 'FAIL_FLAKY', defaultValue: false, description: 'Fail the Flaky stage on purpose')
+  }
+  stages {
+    stage('Build') {
+      steps { echo 'compile: ok' }
+    }
+    stage('Test') {
+      steps { echo 'unit tests: ok' }
+    }
+    stage('Flaky') {
+      steps {
+        script {
+          if (params.FAIL_FLAKY) {
+            error('flaky stage failed on purpose — rerun with FAIL_FLAKY=false')
+          }
+          echo 'flaky stage skipped'
+        }
+      }
+    }
+    stage('Archive') {
+      steps {
+        writeFile file: 'artifact.txt', text: "lecture artifact built at ${new Date()}\\n"
+        archiveArtifacts artifacts: 'artifact.txt'
+      }
+    }
+  }
+}
+            '''.stripIndent())
+            sandbox()
+          }
+        }
+      }

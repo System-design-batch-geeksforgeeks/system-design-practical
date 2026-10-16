@@ -1,0 +1,9 @@
+SET user:alice "Alice"
+SET user:bob "Bob"
+SET user:carol "Carol"
+SET session:demo "token-abc" EX 120
+HSET product:42 name "Widget" price "9.99"
+XADD lecture-stream * event login user alice
+XADD lecture-stream * event purchase user bob sku 42
+SADD tags:alice student speaker
+LPUSH recent:events "login:alice" "purchase:bob"

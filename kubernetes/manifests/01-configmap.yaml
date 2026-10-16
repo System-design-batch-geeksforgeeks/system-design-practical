@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: web-html
+  namespace: lecture
+data:
+  index.html: |
+    <!DOCTYPE html>
+    <html>
+    <head><title>lecture web</title></head>
+    <body>
+      <h1>kind lecture app</h1>
+      <p>This HTML is a ConfigMap, not a baked image layer.</p>
+    </body>
+    </html>

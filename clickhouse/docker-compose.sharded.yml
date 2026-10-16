@@ -1,0 +1,141 @@
+# Exclusive 2 shard x 2 replica stack (same host ports for shard 1).
+# cluster-up-sharded downs the 1-shard compose first.
+name: clickhouse-lecture
+
+x-keeper: &keeper
+  image: clickhouse/clickhouse-keeper:24.8
+  networks:
+    - lecture-clickhouse
+  ulimits:
+    nofile:
+      soft: 262144
+      hard: 262144
+
+x-clickhouse: &clickhouse
+  image: clickhouse/clickhouse-server:24.8
+  networks:
+    - lecture-clickhouse
+  mem_limit: 1280m
+  ulimits:
+    nofile:
+      soft: 262144
+      hard: 262144
+  healthcheck:
+    test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+
+services:
+  keeper-1:
+    <<: *keeper
+    container_name: keeper-1
+    hostname: keeper-1
+    volumes:
+      - ./config/keeper-1.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - ./data/keeper-1:/var/lib/clickhouse-keeper
+    ports:
+      - "9181:9181"
+
+  keeper-2:
+    <<: *keeper
+    container_name: keeper-2
+    hostname: keeper-2
+    volumes:
+      - ./config/keeper-2.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - ./data/keeper-2:/var/lib/clickhouse-keeper
+    ports:
+      - "9182:9181"
+
+  keeper-3:
+    <<: *keeper
+    container_name: keeper-3
+    hostname: keeper-3
+    volumes:
+      - ./config/keeper-3.xml:/etc/clickhouse-keeper/keeper_config.xml:ro
+      - ./data/keeper-3:/var/lib/clickhouse-keeper
+    ports:
+      - "9183:9181"
+
+  ch-01:
+    <<: *clickhouse
+    container_name: ch-01
+    hostname: ch-01
+    ports:
+      - "8123:8123"
+      - "9100:9000"
+    volumes:
+      - ./config/cluster-sharded.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ./config/macros-ch01.xml:/etc/clickhouse-server/config.d/macros.xml:ro
+      - ./config/users.xml:/etc/clickhouse-server/users.d/lecture.xml:ro
+      - ./data/ch-01:/var/lib/clickhouse
+    depends_on:
+      - keeper-1
+      - keeper-2
+      - keeper-3
+
+  ch-02:
+    <<: *clickhouse
+    container_name: ch-02
+    hostname: ch-02
+    ports:
+      - "8124:8123"
+      - "9101:9000"
+    volumes:
+      - ./config/cluster-sharded.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ./config/macros-ch02.xml:/etc/clickhouse-server/config.d/macros.xml:ro
+      - ./config/users.xml:/etc/clickhouse-server/users.d/lecture.xml:ro
+      - ./data/ch-02:/var/lib/clickhouse
+    depends_on:
+      - keeper-1
+      - keeper-2
+      - keeper-3
+
+  ch-03:
+    <<: *clickhouse
+    container_name: ch-03
+    hostname: ch-03
+    ports:
+      - "8125:8123"
+      - "9102:9000"
+    volumes:
+      - ./config/cluster-sharded.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ./config/macros-ch03.xml:/etc/clickhouse-server/config.d/macros.xml:ro
+      - ./config/users.xml:/etc/clickhouse-server/users.d/lecture.xml:ro
+      - ./data/ch-03:/var/lib/clickhouse
+    depends_on:
+      - keeper-1
+      - keeper-2
+      - keeper-3
+
+  ch-04:
+    <<: *clickhouse
+    container_name: ch-04
+    hostname: ch-04
+    ports:
+      - "8126:8123"
+      - "9103:9000"
+    volumes:
+      - ./config/cluster-sharded.xml:/etc/clickhouse-server/config.d/cluster.xml:ro
+      - ./config/macros-ch04.xml:/etc/clickhouse-server/config.d/macros.xml:ro
+      - ./config/users.xml:/etc/clickhouse-server/users.d/lecture.xml:ro
+      - ./data/ch-04:/var/lib/clickhouse
+    depends_on:
+      - keeper-1
+      - keeper-2
+      - keeper-3
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: clickhouse-lecture-client
+    networks:
+      - lecture-clickhouse
+    depends_on:
+      ch-01:
+        condition: service_healthy
+
+networks:
+  lecture-clickhouse:
+    name: lecture-clickhouse

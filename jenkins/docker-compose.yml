@@ -1,0 +1,47 @@
+name: jenkins-lecture
+
+services:
+  jenkins:
+    build: ./controller
+    container_name: jenkins
+    hostname: jenkins
+    ports:
+      - "8082:8080"
+      - "50000:50000"
+    environment:
+      CASC_JENKINS_CONFIG: /var/jenkins_home/casc.yaml
+      JAVA_OPTS: "-Djenkins.install.runSetupWizard=false -Dhudson.footerURL=http://localhost:8082"
+    volumes:
+      - ./data/jenkins_home:/var/jenkins_home
+      - ./controller/casc.yaml:/var/jenkins_home/casc.yaml:ro
+      - ./Jenkinsfile:/var/jenkins_home/lecture/Jenkinsfile:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8080/login >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: jenkins-lecture-client
+    environment:
+      JENKINS_URL: http://jenkins:8080
+    depends_on:
+      jenkins:
+        condition: service_healthy
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: jenkins-lecture-java
+    environment:
+      JENKINS_URL: http://jenkins:8080
+    depends_on:
+      jenkins:
+        condition: service_healthy
+
+networks:
+  default:
+    name: lecture-jenkins

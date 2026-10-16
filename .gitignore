@@ -1,0 +1,13 @@
+**/data/
+**/__pycache__/
+*.pyc
+**/.venv/
+**/.env
+*.log
+.DS_Store
+Thumbs.db
+*.zip
+kind-kubeconfig
+**/kind-kubeconfig
+.idea/
+.vscode/

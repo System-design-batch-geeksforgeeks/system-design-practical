@@ -1,0 +1,86 @@
+# Six Redis Cluster nodes (3 primaries + 3 replicas). Mutually exclusive with
+# the primary/replica compose — cluster-up-cluster downs the other stack first.
+name: redis-cluster-lecture
+
+x-cluster-node: &cluster-node
+  image: redis:7.4
+  networks:
+    - lecture-redis-cluster
+
+services:
+  redis-c1:
+    <<: *cluster-node
+    container_name: redis-c1
+    hostname: redis-c1
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --protected-mode no --bind 0.0.0.0
+    ports:
+      - "7001:6379"
+      - "17001:16379"
+    volumes:
+      - ./data/cluster/c1:/data
+
+  redis-c2:
+    <<: *cluster-node
+    container_name: redis-c2
+    hostname: redis-c2
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --protected-mode no --bind 0.0.0.0
+    ports:
+      - "7002:6379"
+      - "17002:16379"
+    volumes:
+      - ./data/cluster/c2:/data
+
+  redis-c3:
+    <<: *cluster-node
+    container_name: redis-c3
+    hostname: redis-c3
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --protected-mode no --bind 0.0.0.0
+    ports:
+      - "7003:6379"
+      - "17003:16379"
+    volumes:
+      - ./data/cluster/c3:/data
+
+  redis-c4:
+    <<: *cluster-node
+    container_name: redis-c4
+    hostname: redis-c4
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --protected-mode no --bind 0.0.0.0
+    ports:
+      - "7004:6379"
+      - "17004:16379"
+    volumes:
+      - ./data/cluster/c4:/data
+
+  redis-c5:
+    <<: *cluster-node
+    container_name: redis-c5
+    hostname: redis-c5
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --protected-mode no --bind 0.0.0.0
+    ports:
+      - "7005:6379"
+      - "17005:16379"
+    volumes:
+      - ./data/cluster/c5:/data
+
+  redis-c6:
+    <<: *cluster-node
+    container_name: redis-c6
+    hostname: redis-c6
+    command: redis-server --port 6379 --cluster-enabled yes --cluster-config-file nodes.conf --cluster-node-timeout 5000 --appendonly yes --protected-mode no --bind 0.0.0.0
+    ports:
+      - "7006:6379"
+      - "17006:16379"
+    volumes:
+      - ./data/cluster/c6:/data
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: redis-cluster-client
+    networks:
+      - lecture-redis-cluster
+
+networks:
+  lecture-redis-cluster:
+    name: lecture-redis-cluster

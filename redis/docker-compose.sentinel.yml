@@ -1,0 +1,83 @@
+# Overlay: three Sentinels watching redis-1. Quorum = 2.
+# Start with: docker compose -f docker-compose.yml -f docker-compose.sentinel.yml up -d
+name: redis-lecture
+
+services:
+  sentinel-1:
+    image: redis:7.4
+    container_name: sentinel-1
+    hostname: sentinel-1
+    command:
+      - bash
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<'EOF'
+        port 26379
+        sentinel resolve-hostnames yes
+        sentinel monitor lecture-primary redis-1 6379 2
+        sentinel down-after-milliseconds lecture-primary 5000
+        sentinel failover-timeout lecture-primary 15000
+        sentinel parallel-syncs lecture-primary 1
+        EOF
+        redis-sentinel /tmp/sentinel.conf
+    ports:
+      - "26379:26379"
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+
+  sentinel-2:
+    image: redis:7.4
+    container_name: sentinel-2
+    hostname: sentinel-2
+    command:
+      - bash
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<'EOF'
+        port 26379
+        sentinel resolve-hostnames yes
+        sentinel monitor lecture-primary redis-1 6379 2
+        sentinel down-after-milliseconds lecture-primary 5000
+        sentinel failover-timeout lecture-primary 15000
+        sentinel parallel-syncs lecture-primary 1
+        EOF
+        redis-sentinel /tmp/sentinel.conf
+    ports:
+      - "26380:26379"
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+
+  sentinel-3:
+    image: redis:7.4
+    container_name: sentinel-3
+    hostname: sentinel-3
+    command:
+      - bash
+      - -c
+      - |
+        cat > /tmp/sentinel.conf <<'EOF'
+        port 26379
+        sentinel resolve-hostnames yes
+        sentinel monitor lecture-primary redis-1 6379 2
+        sentinel down-after-milliseconds lecture-primary 5000
+        sentinel failover-timeout lecture-primary 15000
+        sentinel parallel-syncs lecture-primary 1
+        EOF
+        redis-sentinel /tmp/sentinel.conf
+    ports:
+      - "26381:26379"
+    networks:
+      - lecture-redis
+    depends_on:
+      redis-1:
+        condition: service_healthy
+
+networks:
+  lecture-redis:
+    name: lecture-redis

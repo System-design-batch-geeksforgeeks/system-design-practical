@@ -1,0 +1,16 @@
+{
+  set {
+    _:alice <name> "Alice" .
+    _:alice <email> "alice@lecture.local" .
+    _:bob <name> "Bob" .
+    _:bob <email> "bob@lecture.local" .
+    _:carol <name> "Carol" .
+    _:carol <email> "carol@lecture.local" .
+    _:dave <name> "Dave" .
+    _:dave <email> "dave@lecture.local" .
+    _:alice <follows> _:bob .
+    _:alice <follows> _:carol .
+    _:bob <follows> _:dave .
+    _:carol <follows> _:dave .
+  }
+}

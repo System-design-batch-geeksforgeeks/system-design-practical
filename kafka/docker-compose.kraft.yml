@@ -1,0 +1,105 @@
+# 3 combined KRaft brokers (broker + controller). No ZooKeeper.
+# Mutually exclusive with docker-compose.zookeeper.yml (same host ports 19092-19094).
+name: kafka-kraft-lecture
+
+x-kraft-common: &kraft-common
+  image: apache/kafka:3.9.1
+  environment: &kraft-env
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+    KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:9093,2@kafka-2:9093,3@kafka-3:9093
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 2
+    KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    KAFKA_NUM_PARTITIONS: 6
+    CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+  networks:
+    - lecture-kafka
+
+services:
+  kafka-1:
+    <<: *kraft-common
+    container_name: kafka-1
+    hostname: kafka-1
+    ports:
+      - "19092:19092"
+    environment:
+      <<: *kraft-env
+      KAFKA_NODE_ID: 1
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xmx512M -Xms256M"
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-1:9092,PLAINTEXT_HOST://localhost:19092
+    volumes:
+      - ./data/kraft/kafka-1:/var/lib/kafka/data
+
+  kafka-2:
+    <<: *kraft-common
+    container_name: kafka-2
+    hostname: kafka-2
+    ports:
+      - "19093:19093"
+    environment:
+      <<: *kraft-env
+      KAFKA_NODE_ID: 2
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xmx512M -Xms256M"
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19093,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-2:9092,PLAINTEXT_HOST://localhost:19093
+    volumes:
+      - ./data/kraft/kafka-2:/var/lib/kafka/data
+
+  kafka-3:
+    <<: *kraft-common
+    container_name: kafka-3
+    hostname: kafka-3
+    ports:
+      - "19094:19094"
+    environment:
+      <<: *kraft-env
+      KAFKA_NODE_ID: 3
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: "-Xmx512M -Xms256M"
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:19094,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka-3:9092,PLAINTEXT_HOST://localhost:19094
+    volumes:
+      - ./data/kraft/kafka-3:/var/lib/kafka/data
+
+  kafka-ui:
+    profiles: ["ui"]
+    image: provectuslabs/kafka-ui:v0.7.2
+    container_name: kafka-ui
+    ports:
+      - "8090:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: lecture-kraft
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka-1:9092,kafka-2:9092,kafka-3:9092
+    networks:
+      - lecture-kafka
+    depends_on:
+      - kafka-1
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: kafka-lecture-client
+    networks:
+      - lecture-kafka
+    depends_on:
+      - kafka-1
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: kafka-lecture-java
+    networks:
+      - lecture-kafka
+    depends_on:
+      - kafka-1
+
+networks:
+  lecture-kafka:
+    name: lecture-kafka
