@@ -2,7 +2,7 @@
 
 Local system-design lecture kits.
 
-Hands-on kits for teaching **real distributed systems on one machine**. Cassandra is the original kit; Redis, Kafka, Flink, Dgraph, Jenkins, Kubernetes, and ClickHouse follow the same shape (Compose or kind, paired PowerShell/bash scripts, numbered labs, client demos). Cassandra’s *labs* are not copied onto the other products — each kit teaches that technology’s own internals and APIs.
+Hands-on kits for teaching **real distributed systems on one machine**. Cassandra is the original kit; Redis, Kafka, Flink, Dgraph, Jenkins, Kubernetes, ClickHouse, PostgreSQL, and Nginx follow the same shape (Compose or kind, paired PowerShell/bash scripts, numbered labs, client demos). Cassandra’s *labs* are not copied onto the other products — each kit teaches that technology’s own internals and APIs.
 
 **Run one kit at a time.** These stacks share a laptop, not a data center. Starting two JVM-heavy kits together will OOM Docker Desktop.
 
@@ -18,6 +18,8 @@ Hands-on kits for teaching **real distributed systems on one machine**. Cassandr
 | [jenkins/](jenkins/) | Controller vs agent, Jenkinsfile as source of truth, JCasC | ~2 GB | `cd jenkins` → `.\scripts\cluster-up.ps1` |
 | [kubernetes/](kubernetes/) | kind cluster, scheduler, self-heal, rolling update, Service identity | 4–6 GB | `cd kubernetes` → `.\scripts\cluster-up.ps1` |
 | [clickhouse/](clickhouse/) | MergeTree parts, ReplicatedMergeTree, Keeper, Distributed shards, OLAP SQL/Python/Java | 4–6 GB | `cd clickhouse` → `.\scripts\cluster-up.ps1` |
+| [postgres/](postgres/) | WAL/MVCC, streaming replicas, **Citus** shards vs reference tables, SQL/Java | 3–4 GB | `cd postgres` → `.\scripts\cluster-up.ps1` or `cluster-up-citus.ps1` |
+| [nginx/](nginx/) | Reverse proxy, WRR/least_conn/hash, failover, L4 stream, OpenResty custom Lua | ~1 GB | `cd nginx` → `.\scripts\cluster-up.ps1` or `cluster-up-openresty.ps1` |
 
 Each kit is a **lecture folder**, not slides-only theory: every concept has a command, a file, or a log line.
 
@@ -56,9 +58,9 @@ Kubernetes also needs **kind** and **kubectl** (see [kubernetes/docs/00-windows-
 ## Quick start
 
 ```powershell
-cd <this-repo>\cassandra          # or redis, kafka, flink, dgraph, jenkins, kubernetes, clickhouse
+cd <this-repo>\cassandra          # or redis, kafka, flink, dgraph, jenkins, kubernetes, clickhouse, postgres, nginx
 Set-ExecutionPolicy -Scope Process Bypass
-.\scripts\cluster-up.ps1          # kafka: cluster-up-kraft.ps1 or cluster-up-zookeeper.ps1
+.\scripts\cluster-up.ps1          # kafka: cluster-up-kraft.ps1 or cluster-up-zookeeper.ps1; postgres Citus: cluster-up-citus.ps1; nginx custom: cluster-up-openresty.ps1
 ```
 
 Git Bash / WSL / macOS / Linux:
@@ -97,14 +99,18 @@ Do not run two kits that need the same mental bandwidth; ports are unique so a l
 | 8125 / 8126 | ClickHouse | HTTP → shard 2 (optional) |
 | 9100–9103 | ClickHouse | Native protocol |
 | 9181–9183 | ClickHouse | Keeper |
+| 15432 / 15433 / 15434 | PostgreSQL | Primary+replicas **or** Citus coordinator+workers |
+| 18080 | Nginx | HTTP load balancer |
+| 18081–18083 | Nginx | Direct backends (bypass LB) |
+| 18090 | Nginx | TCP `stream` lab |
 
-Kafka KRaft controller listeners stay on the Docker network (not published). Never start ZooKeeper-mode and KRaft-mode Kafka together — they share 19092–19094.
+Kafka KRaft controller listeners stay on the Docker network (not published). Never start ZooKeeper-mode and KRaft-mode Kafka together — they share 19092–19094. Never start Postgres streaming-replica compose and Citus compose together — they share 15432–15434. Never start Nginx OSS and OpenResty compose together — they share 18080–18083.
 
 ## Teaching contract
 
 - **Three perspectives, always:** internals (data structures + distributed protocols) ≠ infra (compose/kind + failure drills) ≠ developer (Python/Java APIs and return types). Each kit has `docs/internals-in-depth.md`, `docs/infra-playbook.md`, and `docs/developer-guide.md`.
 - **Live evidence** over slides. If you cannot show a command, say so in the kit’s honest-limits table.
-- **Client labs are product-specific.** Redis cache-aside is not Cassandra token-aware routing. Kafka producers do not change between ZK and KRaft; the metadata quorum does. ClickHouse clients send SQL/HTTP blocks, not token-aware partition keys.
+- **Client labs are product-specific.** Redis cache-aside is not Cassandra token-aware routing. Kafka producers do not change between ZK and KRaft; the metadata quorum does. ClickHouse clients send SQL/HTTP blocks, not token-aware partition keys. Postgres streaming replicas are not Citus shards; Citus is not Patroni; CockroachDB is not PostgreSQL. Nginx OSS algorithms are compiled C; custom peer pick is OpenResty Lua, not a Python plugin.
 - Geography, multi-AZ, and production TLS are **explained**, not simulated as WAN.
 
 ## Repo map
@@ -119,4 +125,6 @@ dgraph/             Zero + 2 Alphas + Ratel
 jenkins/            LTS + configuration as code
 kubernetes/         kind (1 control-plane + 2 workers)
 clickhouse/         1 shard x 2 replicas + Keeper (optional 2x2)
+postgres/           primary + 2 standbys, exclusive Citus coordinator + 2 workers
+nginx/              reverse proxy + 3 apps, exclusive OpenResty custom balancer
 ```

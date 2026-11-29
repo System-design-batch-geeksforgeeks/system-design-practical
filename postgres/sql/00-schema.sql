@@ -1,0 +1,15 @@
+CREATE TABLE IF NOT EXISTS users (
+  username TEXT PRIMARY KEY,
+  email TEXT NOT NULL,
+  city TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id BIGSERIAL PRIMARY KEY,
+  username TEXT NOT NULL REFERENCES users (username),
+  city TEXT NOT NULL,
+  metric DOUBLE PRECISION NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS events_city_idx ON events (city);
