@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Nginx load-balancer live demo</title>
+  <style>
+    body { font-family: sans-serif; max-width: 720px; margin: 2rem auto; }
+    button { font-size: 1rem; padding: 0.4rem 0.8rem; }
+    .bar { height: 1.4rem; margin: 0.3rem 0; background: #ddd; }
+    .fill { height: 100%; background: #2b6cb0; color: #fff; padding-left: 0.4rem; }
+    code { background: #f4f4f4; padding: 0.1rem 0.3rem; }
+  </style>
+</head>
+<body>
+  <h1>Which backend served me?</h1>
+  <p>This page is static on Nginx. Clicks go through the load balancer at <code>/api/</code>.</p>
+  <p>
+    <button id="hit">Hit 12 times</button>
+    <button id="alice">Hash user=alice × 8</button>
+    <button id="bob">Hash user=bob × 8</button>
+  </p>
+  <pre id="log"></pre>
+  <div id="bars"></div>
+  <script>
+    const counts = {};
+    function render() {
+      const bars = document.getElementById("bars");
+      bars.innerHTML = "";
+      const total = Object.values(counts).reduce((a, b) => a + b, 0) || 1;
+      Object.keys(counts).sort().forEach((k) => {
+        const pct = Math.round((counts[k] / total) * 100);
+        bars.innerHTML += `<div>${k} (${counts[k]})</div>
+          <div class="bar"><div class="fill" style="width:${pct}%">${pct}%</div></div>`;
+      });
+    }
+    async function once(url) {
+      const r = await fetch(url);
+      const j = await r.json();
+      counts[j.server] = (counts[j.server] || 0) + 1;
+      document.getElementById("log").textContent =
+        JSON.stringify(j) + "\n" + document.getElementById("log").textContent;
+      render();
+    }
+    document.getElementById("hit").onclick = async () => {
+      for (let i = 0; i < 12; i++) await once("/api/");
+    };
+    document.getElementById("alice").onclick = async () => {
+      for (let i = 0; i < 8; i++) await once("/api/?user=alice");
+    };
+    document.getElementById("bob").onclick = async () => {
+      for (let i = 0; i < 8; i++) await once("/api/?user=bob");
+    };
+  </script>
+</body>
+</html>

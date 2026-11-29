@@ -1,0 +1,94 @@
+# Nginx OSS reverse proxy + 3 identity backends. OpenResty custom balancer is exclusive.
+name: nginx-lecture
+
+x-app: &app
+  build: ./backends/app
+  networks:
+    - lecture-nginx
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 3s
+
+services:
+  app-1:
+    <<: *app
+    container_name: nginx-app-1
+    hostname: app-1
+    environment:
+      BACKEND_NAME: app-1
+    ports:
+      - "18081:8080"
+
+  app-2:
+    <<: *app
+    container_name: nginx-app-2
+    hostname: app-2
+    environment:
+      BACKEND_NAME: app-2
+    ports:
+      - "18082:8080"
+
+  app-3:
+    <<: *app
+    container_name: nginx-app-3
+    hostname: app-3
+    environment:
+      BACKEND_NAME: app-3
+    ports:
+      - "18083:8080"
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: nginx-lb
+    hostname: nginx
+    ports:
+      - "18080:80"
+      - "18090:9090"
+    volumes:
+      - ./config/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./html:/usr/share/nginx/html:ro
+    depends_on:
+      app-1:
+        condition: service_healthy
+      app-2:
+        condition: service_healthy
+      app-3:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - lecture-nginx
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: nginx-lecture-client
+    environment:
+      NGINX_URL: http://nginx
+    networks:
+      - lecture-nginx
+    depends_on:
+      nginx:
+        condition: service_healthy
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: nginx-lecture-java
+    environment:
+      NGINX_URL: http://nginx
+    networks:
+      - lecture-nginx
+    depends_on:
+      nginx:
+        condition: service_healthy
+
+networks:
+  lecture-nginx:
+    name: lecture-nginx

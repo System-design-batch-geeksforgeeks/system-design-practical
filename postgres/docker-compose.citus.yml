@@ -1,0 +1,76 @@
+# Coordinator + two workers. Exclusive with the streaming-replica compose (same host ports).
+# No docker.sock membership manager — workers are registered with citus_add_node in load-schema.
+name: postgres-citus-lecture
+
+x-citus: &citus
+  image: citusdata/citus:14.2.0
+  environment:
+    POSTGRES_USER: lecture
+    POSTGRES_PASSWORD: lecture
+    POSTGRES_DB: lecture
+    POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+  networks:
+    - lecture-postgres
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U lecture -d lecture"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 25s
+
+services:
+  pg-coordinator:
+    <<: *citus
+    container_name: pg-coordinator
+    hostname: pg-coordinator
+    ports:
+      - "15432:5432"
+    volumes:
+      - ./data/citus-coordinator:/var/lib/postgresql/data
+
+  pg-worker-1:
+    <<: *citus
+    container_name: pg-worker-1
+    hostname: pg-worker-1
+    ports:
+      - "15433:5432"
+    volumes:
+      - ./data/citus-worker-1:/var/lib/postgresql/data
+
+  pg-worker-2:
+    <<: *citus
+    container_name: pg-worker-2
+    hostname: pg-worker-2
+    ports:
+      - "15434:5432"
+    volumes:
+      - ./data/citus-worker-2:/var/lib/postgresql/data
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: postgres-lecture-client
+    environment:
+      POSTGRES_HOST: pg-coordinator
+      POSTGRES_REPLICA_HOST: pg-coordinator
+    networks:
+      - lecture-postgres
+    depends_on:
+      pg-coordinator:
+        condition: service_healthy
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: postgres-lecture-java
+    environment:
+      POSTGRES_HOST: pg-coordinator
+    networks:
+      - lecture-postgres
+    depends_on:
+      pg-coordinator:
+        condition: service_healthy
+
+networks:
+  lecture-postgres:
+    name: lecture-postgres

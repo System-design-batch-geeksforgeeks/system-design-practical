@@ -1,0 +1,100 @@
+# Primary + two hot standbys (streaming replication). Citus is docker-compose.citus.yml (exclusive).
+name: postgres-lecture
+
+x-pg: &pg
+  image: postgres:16
+  environment:
+    POSTGRES_USER: lecture
+    POSTGRES_PASSWORD: lecture
+    POSTGRES_DB: lecture
+  networks:
+    - lecture-postgres
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U lecture -d lecture"]
+    interval: 5s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+
+services:
+  pg-primary:
+    <<: *pg
+    container_name: pg-primary
+    hostname: pg-primary
+    ports:
+      - "15432:5432"
+    command:
+      - postgres
+      - -c
+      - wal_level=replica
+      - -c
+      - max_wal_senders=10
+      - -c
+      - max_replication_slots=10
+      - -c
+      - hot_standby=on
+      - -c
+      - wal_keep_size=128MB
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+    volumes:
+      - ./data/pg-primary:/var/lib/postgresql/data
+      - ./config/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./config/primary-init:/docker-entrypoint-initdb.d:ro
+
+  pg-replica-1:
+    <<: *pg
+    container_name: pg-replica-1
+    hostname: pg-replica-1
+    ports:
+      - "15433:5432"
+    entrypoint: ["/bin/bash", "/replica-entrypoint.sh"]
+    volumes:
+      - ./data/pg-replica-1:/var/lib/postgresql/data
+      - ./config/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+
+  pg-replica-2:
+    <<: *pg
+    container_name: pg-replica-2
+    hostname: pg-replica-2
+    ports:
+      - "15434:5432"
+    entrypoint: ["/bin/bash", "/replica-entrypoint.sh"]
+    volumes:
+      - ./data/pg-replica-2:/var/lib/postgresql/data
+      - ./config/replica-entrypoint.sh:/replica-entrypoint.sh:ro
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+
+  lecture-client:
+    profiles: ["client"]
+    build: ./client
+    container_name: postgres-lecture-client
+    environment:
+      POSTGRES_HOST: pg-primary
+      POSTGRES_REPLICA_HOST: pg-replica-1
+    networks:
+      - lecture-postgres
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+
+  lecture-java:
+    profiles: ["java"]
+    build: ./client/java
+    container_name: postgres-lecture-java
+    environment:
+      POSTGRES_HOST: pg-primary
+    networks:
+      - lecture-postgres
+    depends_on:
+      pg-primary:
+        condition: service_healthy
+
+networks:
+  lecture-postgres:
+    name: lecture-postgres
